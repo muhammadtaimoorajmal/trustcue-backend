@@ -36,3 +36,9 @@ pytest backend/tests -v
 
 Automated verification runs in GitHub Actions (`.github/workflows/backend-ci.yml`) on every push to `backend`.  
 Project-wide roadmap and completion registers are maintained on the `frontend` branch.
+
+---
+
+## License
+
+Released under the [MIT License](LICENSE).
