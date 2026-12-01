@@ -667,3 +667,44 @@ async def test_get_profile_falls_back_when_avatar_path_column_missing() -> None:
     assert prof.sync_enabled is True
     assert prof.sync_generation == 3
     assert prof.avatar_path is None
+
+
+@pytest.mark.asyncio
+async def test_delete_account_failure_preserves_app_state() -> None:
+    """When Supabase Admin delete fails, backend raises 500 without marking user deleted."""
+    import httpx
+
+    from trustcue_backend.core.errors import TrustCueError
+    from trustcue_backend.core.quota import InMemoryQuotaStore
+    from trustcue_backend.core.state import AppState
+    from trustcue_backend.services.account_service import AccountService
+
+    test_uid = "55555555-5555-5555-5555-555555555555"
+
+    def mock_fail_handler(request: httpx.Request) -> httpx.Response:
+        url_str = str(request.url)
+        if "object/list/avatars" in url_str:
+            return httpx.Response(200, json=[])
+        if f"auth/v1/admin/users/{test_uid}" in url_str and request.method == "DELETE":
+            return httpx.Response(500, json={"error": "upstream outage"})
+        return httpx.Response(404)
+
+    mock_client = httpx.AsyncClient(transport=httpx.MockTransport(mock_fail_handler))
+    settings = Settings(
+        SUPABASE_URL="https://example.supabase.co",
+        SUPABASE_SERVICE_ROLE_KEY="test-service-key",
+        ENVIRONMENT="test",
+    )
+    app_state = AppState()
+    svc = AccountService(
+        settings=settings,
+        app_state=app_state,
+        quota_store=InMemoryQuotaStore(),
+        http_client=mock_client,
+    )
+
+    with pytest.raises(TrustCueError) as exc_info:
+        await svc.delete_account(user_id=test_uid)
+
+    assert exc_info.value.status_code == 500
+    assert app_state.is_user_deleted(test_uid) is False

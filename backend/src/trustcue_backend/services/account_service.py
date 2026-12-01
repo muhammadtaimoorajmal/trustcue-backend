@@ -271,15 +271,11 @@ class AccountService:
     async def delete_account(self, user_id: str) -> AccountDeletionResponse:
         """
         Permanently delete user account via Supabase Auth Admin API and invalidate active session.
-        Purges avatar storage objects under the user prefix.
+        Purges avatar storage objects under the user prefix before clearing local state.
         """
         logger.info("Executing permanent account deletion for user UUID: %s", user_id)
 
-        # 1. Invalidate session and clear user data in local application state immediately
-        self.app_state.mark_user_deleted(user_id)
-        self.app_state.set_avatar_path(user_id, None)
-
-        # 2. Invoke Supabase Admin deletion and Storage cleanup if configured
+        # 1. Invoke Supabase Admin deletion and Storage cleanup first if configured
         if self.settings.SUPABASE_URL and self.settings.SUPABASE_SERVICE_ROLE_KEY:
             client = self._http_client or httpx.AsyncClient(timeout=8.0)
             close_client = self._http_client is None
@@ -347,6 +343,10 @@ class AccountService:
             finally:
                 if close_client:
                     await client.aclose()
+
+        # 2. Invalidate session and clear user data in local application state after auth delete succeeds
+        self.app_state.mark_user_deleted(user_id)
+        self.app_state.set_avatar_path(user_id, None)
 
         return AccountDeletionResponse(
             status="deleted",
