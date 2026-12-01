@@ -607,3 +607,63 @@ async def test_account_deletion_cleans_up_avatar_storage() -> None:
     )
     assert f"{test_uid}/profile_1.jpg" in delete_call[2]["prefixes"]
     assert f"{test_uid}/profile_2.jpg" in delete_call[2]["prefixes"]
+
+
+@pytest.mark.asyncio
+async def test_get_profile_falls_back_when_avatar_path_column_missing() -> None:
+    """When hosted Supabase lacks avatar_path (migration 00009 pending), get_profile retries without it."""
+    from datetime import UTC
+
+    import httpx
+
+    from trustcue_backend.core.quota import InMemoryQuotaStore
+    from trustcue_backend.core.state import AppState
+    from trustcue_backend.services.account_service import AccountService
+
+    test_uid = "44444444-4444-4444-4444-444444444444"
+
+    def mock_schema_handler(request: httpx.Request) -> httpx.Response:
+        url_str = str(request.url)
+        if "avatar_path" in url_str:
+            return httpx.Response(
+                400,
+                json={"code": "42703", "message": "column profiles.avatar_path does not exist"},
+            )
+        if "rest/v1/profiles" in url_str and request.method == "GET":
+            return httpx.Response(
+                200,
+                json=[
+                    {
+                        "id": test_uid,
+                        "display_name": "Pending Migration User",
+                        "sync_enabled": True,
+                        "sync_generation": 3,
+                        "created_at": "2026-10-15T12:00:00Z",
+                    }
+                ],
+            )
+        return httpx.Response(404)
+
+    mock_client = httpx.AsyncClient(transport=httpx.MockTransport(mock_schema_handler))
+    settings = Settings(
+        SUPABASE_URL="https://example.supabase.co",
+        SUPABASE_SERVICE_ROLE_KEY="test-service-key",
+        ENVIRONMENT="test",
+    )
+    app_state = AppState()
+    quota_store = InMemoryQuotaStore()
+    svc = AccountService(
+        settings=settings, app_state=app_state, quota_store=quota_store, http_client=mock_client
+    )
+
+    prof = await svc.get_profile(
+        user_id=test_uid,
+        email="user@example.com",
+        email_verified=True,
+        fallback_created_at=datetime.now(UTC),
+    )
+
+    assert prof.display_name == "Pending Migration User"
+    assert prof.sync_enabled is True
+    assert prof.sync_generation == 3
+    assert prof.avatar_path is None

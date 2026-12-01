@@ -928,3 +928,82 @@ async def test_sync_purge_fails_closed_on_database_error() -> None:
 
     summary = metrics.get_summary()
     assert summary["counters"].get("sync_purged:database_error") == 1
+
+
+@pytest.mark.asyncio
+async def test_sync_purge_does_not_mutate_app_state_on_db_error() -> None:
+    """Fail-closed purge must preserve in-memory sync state and records if database purge fails."""
+    user_id = str(uuid.uuid4())
+    settings = Settings(
+        SUPABASE_URL="https://example.supabase.co",
+        SUPABASE_SERVICE_ROLE_KEY="test-key",
+        ENVIRONMENT="test",
+    )
+    app_state = AppState()
+    app_state.set_sync_enabled(user_id, True)
+    app_state.save_synced_reports(
+        user_id,
+        [
+            {
+                "clientReportId": "rep-keep-on-err",
+                "snapshotId": "snap-1",
+                "syncGeneration": 1,
+                "clientUpdatedAt": datetime.now(UTC),
+                "reportPayload": make_summary_payload(),
+            }
+        ],
+    )
+
+    def mock_handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(503, json={"message": "Unavailable"})
+
+    mock_client = httpx.AsyncClient(transport=httpx.MockTransport(mock_handler))
+    svc = SyncService(settings=settings, app_state=app_state, http_client=mock_client)
+
+    with pytest.raises(TrustCueError) as exc_info:
+        await svc.purge_reports(user_id=user_id)
+
+    assert exc_info.value.status_code == 503
+    assert app_state.get_sync_enabled(user_id) is True
+    assert app_state.get_sync_generation(user_id) == 1
+    assert f"{user_id}:rep-keep-on-err" in app_state.synced_reports
+
+
+@pytest.mark.asyncio
+async def test_sync_purge_rpc_returns_db_count_and_syncs_profile_state() -> None:
+    """When RPC purge succeeds even with empty app_state (cold container), returns DB count and bumps gen."""
+    metrics.reset()
+    user_id = str(uuid.uuid4())
+    settings = Settings(
+        SUPABASE_URL="https://example.supabase.co",
+        SUPABASE_SERVICE_ROLE_KEY="test-key",
+        ENVIRONMENT="test",
+    )
+    app_state = AppState()
+    app_state.set_sync_enabled(user_id, True)
+
+    def mock_handler(request: httpx.Request) -> httpx.Response:
+        url_str = str(request.url)
+        if "rpc/purge_synced_reports" in url_str:
+            return httpx.Response(200, json=4)
+        if "rest/v1/profiles" in url_str and request.method == "GET":
+            return httpx.Response(
+                200,
+                json=[
+                    {
+                        "sync_enabled": False,
+                        "sync_generation": 2,
+                        "sync_purged_at": "2026-12-01T03:00:00Z",
+                    }
+                ],
+            )
+        return httpx.Response(404)
+
+    mock_client = httpx.AsyncClient(transport=httpx.MockTransport(mock_handler))
+    svc = SyncService(settings=settings, app_state=app_state, http_client=mock_client)
+
+    res = await svc.purge_reports(user_id=user_id)
+    assert res.purged_count == 4
+    assert app_state.get_sync_enabled(user_id) is False
+    assert app_state.get_sync_generation(user_id) == 2
+    assert metrics.get_summary()["counters"].get("sync_purged:success") == 1

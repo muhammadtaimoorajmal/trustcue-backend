@@ -73,6 +73,14 @@ class AccountService:
                     f"{base_url}/rest/v1/profiles?id=eq.{user_id}&select=id,display_name,terms_version,sync_enabled,sync_generation,avatar_path,created_at,updated_at",
                     headers=self._get_auth_headers(),
                 )
+                if resp.status_code == 400 and "avatar_path" in resp.text:
+                    logger.warning(
+                        "Hosted Supabase schema missing profiles.avatar_path (migration 00009 pending); retrying profile fetch without avatar_path"
+                    )
+                    resp = await client.get(
+                        f"{base_url}/rest/v1/profiles?id=eq.{user_id}&select=id,display_name,terms_version,sync_enabled,sync_generation,created_at,updated_at",
+                        headers=self._get_auth_headers(),
+                    )
                 if resp.status_code == 200:
                     data = resp.json()
                     if isinstance(data, list) and len(data) > 0:

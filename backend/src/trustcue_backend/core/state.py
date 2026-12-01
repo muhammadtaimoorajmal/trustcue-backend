@@ -46,6 +46,8 @@ class AppState:
         self.profile_display_names.pop(str(user_id).strip(), None)
         self.profile_avatar_paths.pop(str(user_id).strip(), None)
         self.profile_sync_enabled.pop(str(user_id).strip(), None)
+        self.sync_generations.pop(uid, None)
+        self.sync_purged_at.pop(uid, None)
         to_delete = [k for k in self.synced_reports if k.startswith(f"{uid}:")]
         for k in to_delete:
             self.synced_reports.pop(k, None)
@@ -81,6 +83,10 @@ class AppState:
     def get_sync_generation(self, user_id: str) -> int:
         """Retrieve current sync generation for user (defaults to 1)."""
         return self.sync_generations.get(str(user_id).strip().lower(), 1)
+
+    def set_sync_generation(self, user_id: str, generation: int) -> None:
+        """Store current sync generation for user."""
+        self.sync_generations[str(user_id).strip().lower()] = max(1, int(generation))
 
     def save_synced_reports(self, user_id: str, items: list[dict[str, Any]]) -> list[str]:
         """Save or update reports for user in in-memory store, preventing resurrection after purge."""

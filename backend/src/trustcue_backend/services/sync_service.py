@@ -369,7 +369,6 @@ class SyncService:
 
     async def purge_reports(self, user_id: str) -> SyncPurgeResponse:
         """Purge all cloud synced reports for the specified user and disable cloud sync."""
-        in_mem_purged = self.app_state.purge_synced_reports(user_id)
         db_purged = 0
 
         if self.settings.SUPABASE_URL and self.settings.SUPABASE_SERVICE_ROLE_KEY:
@@ -387,14 +386,22 @@ class SyncService:
                         db_purged = int(resp.json())
                     except Exception:
                         pass
-                else:
-                    # Fallback to direct DELETE if RPC fails or not deployed yet
+                elif resp.status_code == 404:
+                    # Fallback to direct DELETE if RPC not yet deployed
+                    del_headers = self._get_auth_headers()
+                    del_headers["Prefer"] = "return=representation"
                     del_resp = await client.delete(
                         f"{base_url}/rest/v1/synced_reports?user_id=eq.{user_id}",
-                        headers=self._get_auth_headers(),
+                        headers=del_headers,
                     )
                     if del_resp.status_code in (200, 204):
-                        db_purged = in_mem_purged
+                        if del_resp.status_code == 200:
+                            try:
+                                deleted_rows = del_resp.json()
+                                if isinstance(deleted_rows, list):
+                                    db_purged = len(deleted_rows)
+                            except Exception:
+                                pass
                     else:
                         logger.error("Failed to delete synced reports: %s", del_resp.text)
                         record_event("sync_purged", "database_error")
@@ -404,14 +411,38 @@ class SyncService:
                             status_code=503,
                         )
 
-                # Explicitly disable sync_enabled on profile
-                patch_resp = await client.patch(
-                    f"{base_url}/rest/v1/profiles?id=eq.{user_id}",
-                    headers=self._get_auth_headers(),
-                    json={"sync_enabled": False},
-                )
-                if patch_resp.status_code not in (200, 204):
-                    logger.warning("Failed to disable sync_enabled on profile during purge: %s", patch_resp.text)
+                    # Disable sync_enabled and advance generation on profile atomically in fallback path
+                    next_gen = self.app_state.get_sync_generation(user_id) + 1
+                    patch_resp = await client.patch(
+                        f"{base_url}/rest/v1/profiles?id=eq.{user_id}",
+                        headers=self._get_auth_headers(),
+                        json={
+                            "sync_enabled": False,
+                            "sync_generation": next_gen,
+                            "sync_purged_at": datetime.now(UTC).isoformat(),
+                        },
+                    )
+                    if patch_resp.status_code not in (200, 204):
+                        logger.error("Failed to disable sync_enabled on profile during purge: %s", patch_resp.text)
+                        record_event("sync_purged", "database_error")
+                        raise TrustCueError(
+                            code="database_error",
+                            message="Failed to update sync offboarding state on profile.",
+                            status_code=503,
+                        )
+                else:
+                    logger.error(
+                        "PostgREST purge_synced_reports RPC returned %s for user %s: %s",
+                        resp.status_code,
+                        user_id,
+                        resp.text,
+                    )
+                    record_event("sync_purged", "database_error")
+                    raise TrustCueError(
+                        code="database_error",
+                        message="Failed to purge synced reports via database RPC.",
+                        status_code=503,
+                    )
             except TrustCueError:
                 raise
             except Exception as exc:
@@ -426,7 +457,13 @@ class SyncService:
                 if close_client:
                     await client.aclose()
 
-        effective_count = max(in_mem_purged, db_purged)
+            in_mem_purged = self.app_state.purge_synced_reports(user_id)
+            # Synchronize in-memory state with authoritative DB profile values
+            await self.get_sync_profile_state(user_id)
+            effective_count = max(in_mem_purged, db_purged)
+        else:
+            effective_count = self.app_state.purge_synced_reports(user_id)
+
         record_event("sync_purged", "success", {"sync_count": effective_count})
         return SyncPurgeResponse(
             purgedCount=effective_count,
