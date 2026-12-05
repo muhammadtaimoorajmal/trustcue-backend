@@ -1,5 +1,13 @@
 # TrustCue Backend (`backend` Branch)
 
+[![Backend CI](https://github.com/muhammadtaimoorajmal/trustcue-mobile/actions/workflows/backend-ci.yml/badge.svg?branch=backend)](https://github.com/muhammadtaimoorajmal/trustcue-mobile/actions/workflows/backend-ci.yml)
+[![Live API](https://img.shields.io/badge/Live%20API-Render%20%2Fhealth-2ea44f?logo=render&logoColor=white)](https://trustcue-backend.onrender.com/health)
+[![Python 3.13 · FastAPI](https://img.shields.io/badge/Python%203.13-FastAPI-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![OpenAPI 3.1](https://img.shields.io/badge/OpenAPI-3.1-6BA539?logo=openapiinitiative&logoColor=white)](backend/contracts/openapi.yaml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+> Part of **TrustCue** — see the [project overview on `main`](https://github.com/muhammadtaimoorajmal/trustcue-mobile/tree/main#readme) for screenshots, architecture, and the full four-branch guide.
+
 Privacy-first FastAPI backend powering optional cloud scam-indicator analysis, persistent daily AI quotas, user profile/avatar management, and metadata-only cloud report synchronization for **TrustCue**.
 
 ---
@@ -35,7 +43,7 @@ pytest backend/tests -v
 ```
 
 Automated verification runs in GitHub Actions (`.github/workflows/backend-ci.yml`) on every push to `backend`.  
-Project-wide roadmap and completion registers are maintained on the `frontend` branch.
+Project-wide roadmap, changelog, and completion registers are maintained on the `frontend` branch and integrated on `main`.
 
 ---
 
