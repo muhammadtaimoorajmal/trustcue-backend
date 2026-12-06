@@ -1,55 +1,88 @@
-<p align="center"><img src="https://raw.githubusercontent.com/muhammadtaimoorajmal/trustcue-mobile/main/docs/assets/banner.svg" alt="TrustCue · Offline-First Scam Awareness" width="100%"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/muhammadtaimoorajmal/trustcue-mobile/main/docs/assets/banner.svg" alt="TrustCue" width="100%"></p>
 
-# TrustCue Backend
+# TrustCue Backend API
 
-<p align="center"><b>FastAPI service for TrustCue's optional Cloud AI, accounts and metadata-only sync.</b><br><a href="https://github.com/muhammadtaimoorajmal/trustcue-mobile/tree/main">Overview</a> · <a href="https://github.com/muhammadtaimoorajmal/trustcue-mobile/tree/frontend">Android app</a> · <b>Backend API</b> · <a href="https://github.com/muhammadtaimoorajmal/trustcue-mobile/tree/database">Database</a></p>
+<p align="center">
+  <a href="https://github.com/muhammadtaimoorajmal/trustcue-mobile/tree/main">Overview</a> ·
+  <a href="https://github.com/muhammadtaimoorajmal/trustcue-mobile/tree/frontend">Android app</a> ·
+  <b>Backend API</b> ·
+  <a href="https://github.com/muhammadtaimoorajmal/trustcue-mobile/tree/database">Database</a>
+</p>
 
-[![Backend CI](https://github.com/muhammadtaimoorajmal/trustcue-mobile/actions/workflows/backend-ci.yml/badge.svg?branch=backend)](https://github.com/muhammadtaimoorajmal/trustcue-mobile/actions/workflows/backend-ci.yml)
-[![Live API](https://img.shields.io/badge/Live%20API-Render%20%2Fhealth-2ea44f?logo=render&logoColor=white)](https://trustcue-backend.onrender.com/health)
-[![Python 3.13 · FastAPI](https://img.shields.io/badge/Python%203.13-FastAPI-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![OpenAPI 3.1](https://img.shields.io/badge/OpenAPI-3.1-6BA539?logo=openapiinitiative&logoColor=white)](backend/contracts/openapi.yaml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+<p align="center">
+  <a href="https://github.com/muhammadtaimoorajmal/trustcue-mobile/actions/workflows/backend-ci.yml"><img alt="Backend CI" src="https://img.shields.io/github/actions/workflow/status/muhammadtaimoorajmal/trustcue-mobile/backend-ci.yml?branch=backend&style=flat-square&label=ci"></a>
+  <a href="https://trustcue-backend.onrender.com/health"><img alt="Live API" src="https://img.shields.io/website?url=https%3A%2F%2Ftrustcue-backend.onrender.com%2Fhealth&style=flat-square&label=api&up_message=online&down_message=sleeping"></a>
+  <img alt="Python 3.13" src="https://img.shields.io/badge/Python-3.13-3776AB?style=flat-square&logo=python&logoColor=white">
+  <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white">
+  <a href="backend/contracts/openapi.yaml"><img alt="OpenAPI 3.1" src="https://img.shields.io/badge/OpenAPI-3.1-6BA539?style=flat-square&logo=openapiinitiative&logoColor=white"></a>
+  <a href="https://github.com/muhammadtaimoorajmal/trustcue-mobile/pkgs/container/trustcue-backend"><img alt="Container image" src="https://img.shields.io/badge/image-ghcr.io-2496ED?style=flat-square&logo=docker&logoColor=white"></a>
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-blue?style=flat-square"></a>
+</p>
 
-> Part of **TrustCue** — see the [project overview on `main`](https://github.com/muhammadtaimoorajmal/trustcue-mobile/tree/main#readme) for screenshots, architecture, and the full four-branch guide.
+This branch holds the FastAPI service behind TrustCue's optional cloud features. The Android app works fully offline. The app calls this service only when a signed-in user explicitly asks for an AI review or turns on sync.
 
-Privacy-first FastAPI backend powering optional cloud scam-indicator analysis, persistent daily AI quotas, user profile/avatar management, and metadata-only cloud report synchronization for **TrustCue**.
+The service is deployed with Docker on Render at `https://trustcue-backend.onrender.com`. On the free tier it sleeps when idle, so the first request after a quiet period can take a few seconds.
 
----
+## Endpoints
 
-## Architecture & Guarantees
+| Method | Path | Purpose | Auth |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/health` | Liveness, version and uptime | None |
+| `GET` | `/ready` | Readiness of the auth provider, database and AI provider | None |
+| `POST` | `/api/v1/analysis/ai` | Consent-gated AI analysis of reviewed text | Bearer JWT |
+| `GET` `PATCH` | `/api/v1/account/profile` | Read or update the display name, avatar and sync setting | Bearer JWT |
+| `DELETE` | `/api/v1/account` | Permanently delete the account and all of its data | Bearer JWT |
+| `GET` `POST` `DELETE` | `/api/v1/sync/reports` | Pull, push or purge report summaries | Bearer JWT |
 
-- **Zero Unconsented Egress:** Requests reach this service only when an authenticated user triggers an explicit cloud action (AI analysis or opt-in cloud sync).
-- **Protected AI Proxy & Evidence Grounding:** Invokes Groq Cloud LLM with untrusted XML framing, disabled tool calling, strict output schema validation, and exact UTF-16 substring grounding verification.
-- **Persistent Quota Lifecycle:** Enforces per-user daily AI limits (`ai_usage_quotas` / `ai_quota_reservations`) with fail-closed PostgreSQL persistence and retryable HTTP 503 reporting on DB errors.
-- **Privacy-Bounded Cloud Sync:** Stores only an explicit 6-key summary allowlist (`formatVersion`, `outcomeState`, `hasAiAnalysis`, `indicatorCount`, `categories`, `source`). Rejects raw text, excerpts, screenshots, and hashes; enforces deterministic conflict resolution, tombstone precedence, and post-purge resurrection prevention.
-- **Account Offboarding & Cascade Erasure:** Supports client-initiated cloud purge (`DELETE /api/v1/sync/reports`) and full cascading account deletion (`DELETE /api/v1/account`) including private avatar object cleanup.
-- **Production Target:** Deployed via Docker on Render (`https://trustcue-backend.onrender.com`) with `/health` and `/ready` probes.
+The full contract is in [`backend/contracts/openapi.yaml`](backend/contracts/openapi.yaml).
 
----
+## Design
 
-## Documentation & Specifications
+- **Consent first.** AI requests are refused unless the client sends explicit upload consent.
+- **Grounded AI output.**
+  - Submitted text is framed as untrusted data, and tool calling is disabled.
+  - The model's reply must match a strict JSON schema.
+  - Every claim must quote the submitted text exactly, or it is discarded.
+- **Durable quotas.** Daily AI limits are reserved atomically in PostgreSQL before each call. If the database fails, requests are refused with a retryable `503`.
+- **Minimal sync.** Only a six-field summary is accepted. Message text, excerpts, images and hashes are rejected.
+- **Defence in depth.**
+  - Supabase JWTs are verified against the project's JWKS.
+  - Every query is scoped to the caller, and row-level security enforces the same rule again in the database.
+  - Rate limits and request-size limits apply.
+  - The container runs as a non-root user.
 
-- [Detailed Backend Guide](backend/README.md)
-- [OpenAPI 3.1.0 Contract](backend/contracts/openapi.yaml)
-- [Backend Architecture](backend/docs/ARCHITECTURE.md)
-- [Privacy & AI Safety](backend/docs/PRIVACY_AND_AI_SAFETY.md)
-- [Database & Auth Design](backend/docs/DATABASE_AND_AUTH_DESIGN.md)
-- [Cloud Services Setup Guide](backend/docs/SETUP_GUIDE.md)
+## Run locally
 
----
+```bash
+python -m venv .venv && . .venv/bin/activate      # Windows: .venv\Scripts\activate
+pip install -r backend/requirements-dev.txt
+cp backend/.env.example backend/.env              # add Supabase and AI provider settings
+uvicorn backend.src.trustcue_backend.main:app --reload --port 8000
+```
 
-## Verification
+Or use the published container image:
+
+```bash
+docker run --env-file backend/.env -p 8000:8000 ghcr.io/muhammadtaimoorajmal/trustcue-backend:latest
+```
+
+## Tests
 
 ```bash
 ruff check backend/src backend/tests
 python -m openapi_spec_validator backend/contracts/openapi.yaml
-pytest backend/tests -v
+pytest backend/tests
 ```
 
-Automated verification runs in GitHub Actions (`.github/workflows/backend-ci.yml`) on every push to `backend`.  
-Project-wide roadmap, changelog, and completion registers are maintained on the `frontend` branch and integrated on `main`.
+All 193 tests pass. CI runs on every push to this branch, and each GitHub release publishes a container image to GitHub Packages.
 
----
+## Documentation
+
+- [Service guide](backend/README.md)
+- [Architecture](backend/docs/ARCHITECTURE.md)
+- [Privacy and AI safety](backend/docs/PRIVACY_AND_AI_SAFETY.md)
+- [Database and auth design](backend/docs/DATABASE_AND_AUTH_DESIGN.md)
+- [Cloud setup guide](backend/docs/SETUP_GUIDE.md)
 
 ## License
 
