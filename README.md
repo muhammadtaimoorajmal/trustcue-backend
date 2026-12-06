@@ -1,4 +1,8 @@
-# TrustCue Backend (`backend` Branch)
+<p align="center"><img src="https://raw.githubusercontent.com/muhammadtaimoorajmal/trustcue-mobile/main/docs/assets/banner.svg" alt="TrustCue · Offline-First Scam Awareness" width="100%"></p>
+
+# TrustCue Backend
+
+<p align="center"><b>FastAPI service for TrustCue's optional Cloud AI, accounts and metadata-only sync.</b><br><a href="https://github.com/muhammadtaimoorajmal/trustcue-mobile/tree/main">Overview</a> · <a href="https://github.com/muhammadtaimoorajmal/trustcue-mobile/tree/frontend">Android app</a> · <b>Backend API</b> · <a href="https://github.com/muhammadtaimoorajmal/trustcue-mobile/tree/database">Database</a></p>
 
 [![Backend CI](https://github.com/muhammadtaimoorajmal/trustcue-mobile/actions/workflows/backend-ci.yml/badge.svg?branch=backend)](https://github.com/muhammadtaimoorajmal/trustcue-mobile/actions/workflows/backend-ci.yml)
 [![Live API](https://img.shields.io/badge/Live%20API-Render%20%2Fhealth-2ea44f?logo=render&logoColor=white)](https://trustcue-backend.onrender.com/health)
