@@ -81,11 +81,11 @@ ruff check backend/src backend/tests
 
 ---
 
-## 4. Documentation Ownership Policy
+## 4. Repository & Companion Project Layout
 
-To avoid conflicting or divergent roadmaps across branches:
-- **Shared Project Documentation:** The authoritative 50-module roadmap (`docs/ROADMAP.md`), project-wide state (`docs/PROJECT_STATE.md`), and historical log (`docs/MODULE_LOG.md`) are maintained on the **`frontend`** branch.
-- **Backend Documentation:** Backend-specific service architecture, API contracts, database entity design, and setup guides are maintained on the **`backend`** branch under `backend/docs/` and `backend/contracts/`.
+To keep the mobile client cleanly decoupled from server infrastructure:
+- **Backend Service (`trustcue-backend`):** FastAPI service code, OpenAPI contract (`backend/contracts/openapi.yaml`), Render/Docker configuration, tests, and server documentation (`backend/docs/`).
+- **Mobile App & Database (`trustcue-mobile`):** Flutter Android application (`frontend/`), PostgreSQL migrations & RLS test suites (`database/`), and client documentation at [`github.com/muhammadtaimoorajmal/trustcue-mobile`](https://github.com/muhammadtaimoorajmal/trustcue-mobile).
 
 ---
 

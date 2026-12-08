@@ -43,6 +43,7 @@ jobs:
           labels: |
             org.opencontainers.image.title=TrustCue Backend
             org.opencontainers.image.description=FastAPI service for TrustCue's optional Cloud AI, accounts and metadata-only sync.
+            org.opencontainers.image.source=https://github.com/muhammadtaimoorajmal/trustcue-backend
             org.opencontainers.image.licenses=MIT
 
       - name: Set up Docker Buildx

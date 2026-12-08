@@ -5,16 +5,16 @@ info:
     TrustCue API providing protected server-assisted AI scam-indicator analysis,
     managed session validation, account lifecycle management, and optional report sync.
     Client-side local analysis remains fully operable without this API.
-  version: 1.0.0
+  version: 1.0.1
   contact:
     name: TrustCue Project Team
-    url: https://github.com/muhammadtaimoorajmal/trustcue-mobile
+    url: https://github.com/muhammadtaimoorajmal/trustcue-backend
 
 servers:
-  - url: http://localhost:3000
+  - url: http://127.0.0.1:8000
     description: Local development server
-  - url: https://trustcue-api.onrender.com
-    description: Hosted staging/production server on Render
+  - url: https://trustcue-backend.onrender.com
+    description: Hosted production server on Render
 
 security:
   - BearerAuth: []

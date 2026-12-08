@@ -3,7 +3,6 @@ name: Backend CI
 on:
   push:
     branches:
-      - backend
       - main
     paths:
       - 'backend/**'
@@ -15,7 +14,6 @@ on:
       - '.github/workflows/backend-ci.yml'
   pull_request:
     branches:
-      - backend
       - main
     paths:
       - 'backend/**'
@@ -25,6 +23,7 @@ on:
       - 'Procfile'
       - '.python-version'
       - '.github/workflows/backend-ci.yml'
+  workflow_dispatch:
 
 permissions:
   contents: read

@@ -1,0 +1,27 @@
+name: Bug report
+description: Report a bug in the FastAPI backend, OpenAPI contract, or Docker/Render deployment.
+labels: [bug]
+body:
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options: [AI Analysis API, Auth & Account API, Report Sync API, Quota Store, Docker / Render Deployment, Documentation]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: Use synthetic examples only. Never paste real messages, JWTs, or API keys.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: Python 3.13 / Render / Docker v1.0.1
